@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📒 Journal Comptable - Brouillons</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+    <!-- HEADER -->
+    <header class="app-header">
+        <h1>📒 Journal Comptable - Brouillons</h1>
+        <p>Enregistrez, suivez et exportez toutes vos opérations en FCFA</p>
+        <div class="stats-bar">
+            <div class="stat-item recette">
+                <span class="stat-label">Total Recettes</span>
+                <span class="stat-number" id="totalRecettes">0 FCFA</span>
+            </div>
+            <div class="stat-item depense">
+                <span class="stat-label">Total Dépenses</span>
+                <span class="stat-number" id="totalDepenses">0 FCFA</span>
+            </div>
+            <div class="stat-item solde">
+                <span class="stat-label">Solde</span>
+                <span class="stat-number" id="solde">0 FCFA</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Opérations</span>
+                <span class="stat-number" id="nbOps">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOGGLE FORM -->
+    <button class="toggle-form-btn" id="toggleFormBtn" onclick="toggleForm()">
+        ✏️ Nouvelle opération
+    </button>
+
+    <!-- FORMULAIRE -->
+    <div class="new-entry-panel" id="entryForm">
+        <div class="form-header">
+            <h2 id="formTitle">📝 Nouvelle opération</h2>
+        </div>
+        <input type="hidden" id="editId" value="">
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label>Date *</label>
+                <input type="date" id="entryDate" required>
+            </div>
+            <div class="form-group">
+                <label>Référence</label>
+                <input type="text" id="entryRef" placeholder="ex: FAC-2026-042">
+            </div>
+            <div class="form-group">
+                <label>Type *</label>
+                <select id="entryType">
+                    <option value="recette">💵 Recette (Encaissement)</option>
+                    <option value="depense">💸 Dépense (Décaissement)</option>
+                    <option value="transfert">🔄 Transfert</option>
+                    <option value="acompte">📦 Acompte</option>
+                    <option value="autre">📌 Autre</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Montant (FCFA) *</label>
+                <input type="number" id="entryAmount" placeholder="0" min="1" step="1" required>
+            </div>
+            <div class="form-group">
+                <label>Compte / Tiers</label>
+                <input type="text" id="entryAccount" placeholder="ex: Client X, Fournisseur Y">
+            </div>
+            <div class="form-group">
+                <label>Statut</label>
+                <select id="entryStatus">
+                    <option value="valide">✅ Validé</option>
+                    <option value="en_attente">⏳ En attente</option>
+                    <option value="annule">❌ Annulé</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group" style="flex:2;">
+                <label>Description / Nature de l'opération *</label>
+                <input type="text" id="entryDesc" placeholder="ex: Paiement prestation, Achat fournitures..." maxlength="150">
+            </div>
+            <div class="form-group">
+                <label>Tags (séparés par des virgules)</label>
+                <input type="text" id="entryTags" placeholder="ex: TVA, mars, client_01">
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>Notes / Observations</label>
+            <textarea id="entryNotes" placeholder="Détails comptables, numéros de chèque, justificatifs..."></textarea>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-secondary" onclick="resetForm()">Annuler</button>
+            <button class="btn btn-primary" id="saveBtn" onclick="saveEntry()">💾 Enregistrer</button>
+        </div>
+    </div>
+
+    <!-- TOOLBAR -->
+    <div class="toolbar">
+        <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Rechercher (réf, description, tiers...)" oninput="renderEntries()">
+        </div>
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">Toutes</button>
+        <button class="filter-btn" data-filter="recette" onclick="setFilter('recette', this)">💵 Recettes</button>
+        <button class="filter-btn" data-filter="depense" onclick="setFilter('depense', this)">💸 Dépenses</button>
+        <button class="filter-btn" data-filter="valide" onclick="setFilter('valide', this)">✅ Validées</button>
+    </div>
+
+    <!-- LISTE -->
+    <div class="entries-list" id="entriesList"></div>
+
+    <!-- UTILITAIRES -->
+    <div class="utility-bar">
+        <button class="utility-btn" onclick="exportJSON()">📤 Exporter JSON</button>
+        <button class="utility-btn" onclick="exportCSV()">📊 Exporter CSV (Excel)</button>
+        <button class="utility-btn" onclick="document.getElementById('importFile').click()">📥 Importer JSON</button>
+        <button class="utility-btn" onclick="confirmClearAll()">🗑️ Tout supprimer</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+    </div>
+
+    <div class="theme-info">
+        💾 Sauvegarde automatique dans le navigateur (LocalStorage) | 🔒 Données locales uniquement
+    </div>
+</div>
+
+<!-- MODAL ÉDITION -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>✏️ Modifier l'opération</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <input type="hidden" id="modalEditId">
+        <div class="form-row">
+            <div class="form-group"><label>Date</label><input type="date" id="modalDate"></div>
+            <div class="form-group"><label>Référence</label><input type="text" id="modalRef"></div>
+            <div class="form-group"><label>Type</label>
+                <select id="modalType">
+                    <option value="recette">💵 Recette</option>
+                    <option value="depense">💸 Dépense</option>
+                    <option value="transfert">🔄 Transfert</option>
+                    <option value="acompte">📦 Acompte</option>
+                    <option value="autre">📌 Autre</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label>Montant (FCFA)</label><input type="number" id="modalAmount" min="1"></div>
+            <div class="form-group"><label>Compte / Tiers</label><input type="text" id="modalAccount"></div>
+            <div class="form-group"><label>Statut</label>
+                <select id="modalStatus">
+                    <option value="valide">✅ Validé</option>
+                    <option value="en_attente">⏳ En attente</option>
+                    <option value="annule">❌ Annulé</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;"><label>Description</label><input type="text" id="modalDesc" maxlength="150"></div>
+        <div class="form-group" style="margin-bottom:10px;"><label>Tags</label><input type="text" id="modalTags" placeholder="tag1, tag2"></div>
+        <div class="form-group" style="margin-bottom:16px;"><label>Notes</label><textarea id="modalNotes" style="min-height:100px;"></textarea></div>
+        <div class="form-actions">
+            <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+            <button class="btn btn-primary" onclick="updateEntry()">💾 Mettre à jour</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CONFIRMATION -->
+<div class="modal-overlay" id="confirmModal">
+    <div class="modal" style="max-width:420px;">
+        <div class="modal-header">
+            <h2 id="confirmTitle">⚠️ Confirmation</h2>
+            <button class="modal-close" onclick="closeConfirm()">&times;</button>
+        </div>
+        <p class="confirm-text" id="confirmText">Êtes-vous sûr ?</p>
+        <div class="confirm-actions">
+            <button class="btn btn-secondary" onclick="closeConfirm()">Annuler</button>
+            <button class="btn btn-danger-solid" id="confirmActionBtn">Confirmer</button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="script.js" defer></script>
+
+</body>
+</html>
